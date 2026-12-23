@@ -1,15 +1,15 @@
 ---
 name: leftsize
-description: Analyse and act on LeftSize cloud findings in GitHub Issues or Jira — list the open AWS, Azure and Cloudflare findings, read affected resources and savings, ask LeftSize for explanations, fix steps and remediation scripts, and snooze, ignore or report false positives. Use when working with a repository that has LeftSize installed (a .github/workflows/leftsize.yml workflow, issues labelled `leftsize` created by leftsize[bot], or Jira work items labelled `leftsize`), or when the user mentions LeftSize, cloud waste, cloud cost findings, or idle and orphaned resources.
+description: Analyse and act on LeftSize cloud findings in GitHub Issues, Jira or Linear — list the open AWS, Azure and Cloudflare findings, read affected resources and savings, ask LeftSize for explanations, fix steps and remediation scripts, and snooze, ignore or report false positives. Use when working with a repository that has LeftSize installed (a .github/workflows/leftsize.yml workflow, issues labelled `leftsize` created by leftsize[bot], Jira work items labelled `leftsize`, or Linear issues created by the LeftSize app user), or when the user mentions LeftSize, cloud waste, cloud cost findings, or idle and orphaned resources.
 ---
 
 # LeftSize
 
-LeftSize is "Dependabot for cloud waste". A GitHub Action scans an AWS, Azure or Cloudflare account with read-only access and LeftSize opens an issue for each finding: idle and orphaned resources, upcoming service retirements, and security and governance gaps. The issues go to **GitHub Issues** (the default) or to **Jira Cloud**, chosen per repository. You ask for more detail, or manage a finding, by commenting a command on the issue (`@leftsize <command>` on GitHub, `/leftsize <command>` in Jira); LeftSize answers with a comment.
+LeftSize is "Dependabot for cloud waste". A GitHub Action scans an AWS, Azure or Cloudflare account with read-only access and LeftSize opens an issue for each finding: idle and orphaned resources, upcoming service retirements, and security and governance gaps. The issues go to **GitHub Issues** (the default) to **Jira Cloud**, or (private beta) to **Linear**, chosen per repository. You ask for more detail, or manage a finding, by commenting a command on the issue (`@leftsize <command>` on GitHub, `/leftsize <command>` in Jira, a real **@LeftSize** mention in Linear); LeftSize answers with a comment.
 
-There is no LeftSize API, CLI or MCP server for agents. Everything below is the issue tracker's own tooling plus comments: `gh` (or the GitHub MCP server) for GitHub, and the Atlassian MCP server (Rovo) or `acli` for Jira. The steps show GitHub; [Findings in Jira](#findings-in-jira) maps each one to Jira.
+There is no LeftSize API, CLI or MCP server for agents. Everything below is the issue tracker's own tooling plus comments: `gh` (or the GitHub MCP server) for GitHub, the Atlassian MCP server (Rovo) or `acli` for Jira, and the Linear MCP server for Linear. The steps show GitHub; [Findings in Jira](#findings-in-jira) and [Findings in Linear](#findings-in-linear) map each one to the other trackers.
 
-## Step 0: GitHub or Jira?
+## Step 0: GitHub, Jira or Linear?
 
 Work out where this repository's findings are before anything else, and tell the user what you found:
 
@@ -17,7 +17,8 @@ Work out where this repository's findings are before anything else, and tell the
 2. **GitHub**: `gh issue list --repo {owner}/{repo} --label leftsize --state open --limit 5`. Open issues from `leftsize[bot]` show that findings are on GitHub, not that new ones still go there: when a repository is switched to Jira without moving its open issues, those stay open on GitHub while new findings go to Jira. If the newest LeftSize issue is much older than the last `leftsize.yml` run, ask the user whether new findings go to Jira.
 3. **Moves**: when LeftSize moves an issue it closes the old one with a comment such as *LeftSize moved this issue to Jira: [OPS-123](https://acme.atlassian.net/browse/OPS-123)*; the key gives the project and the link the Jira site. Find those with `gh search issues --repo {owner}/{repo} --label leftsize "moved this issue to Jira"`. Go by the most recent move: a repository moved back to GitHub has Jira issues closed with *moved this issue to GitHub Issues*.
 4. **Jira**: with the Atlassian MCP server or `acli` you can check that the site has LeftSize issues (JQL `labels = leftsize ORDER BY created DESC`). That doesn't tell you which repository they belong to: several repositories can send findings to one project, and the issues don't name their repository. Confirm the project with the user (or take it from a move comment), then scope every search to it with `project = KEY`. If other repositories also send findings to that project, say so when you report totals, and check with the user before acting on an issue that may belong to another repository.
-5. **Still unclear** (no open GitHub issues and no Jira access, or findings in both places): ask the user where this repository's LeftSize issues go. Don't guess.
+5. **Linear** (private beta): issues are created by the **LeftSize** app user, with a **LeftSize** attachment (a `https://leftsize.com/f/…` link) and, on paid Linear plans, usually a `leftsize` label. Search the user's workspace for issues created by that user, and confirm the team with the user: several repositories can send findings to different teams, and the issues don't name their repository. When LeftSize moves findings, the old GitHub issue says so in a comment, as for Jira.
+6. **Still unclear** (no open GitHub issues and no Jira or Linear access, or findings in several places): ask the user where this repository's LeftSize issues go. Don't guess.
 
 ## Read this first — six things that will trip you up
 
@@ -190,6 +191,32 @@ Jira-specific things to know:
 - **Moving an issue to another project** with Jira's Move is fine: LeftSize follows the new key.
 - **Scans rewrite the summary and description.** Put notes in comments; assignee, priority, labels and other fields are yours.
 
+## Findings in Linear
+
+Private beta (invite-only): check that the user's workspace is connected before relying on this. Same issues, same commands, different tooling. One issue per rule and scope, created by the **LeftSize** app user. Docs: <https://support.leftsize.com/linear.md>.
+
+| Step | GitHub | Linear |
+|---|---|---|
+| Tooling | `gh`, GitHub MCP server | Linear MCP server (hosted at `https://mcp.linear.app/mcp`, sign in as the user). Tool names vary by version: list the server's tools first. You need list/get issue, list comments, create comment and update issue (status) |
+| List | `gh issue list --label leftsize` | List issues in the team, created by the LeftSize user (the `leftsize` label is optional: Linear's free plan can't create it, so don't filter on it alone), state type not Completed or Canceled |
+| Read | `gh issue view {n} --comments` | Get the issue (description, attachments) and list its comments |
+| Command | comment `@leftsize howto` | comment with a **real mention** of LeftSize: `@LeftSize howto` |
+| Fixed | `gh issue close --reason completed` | Move to a state of type **Completed** (counts the savings as realised) |
+| Dismiss | `@leftsize ignore <reason>` | `@LeftSize ignore <reason>` (moves it to the first Canceled state, no savings) |
+| Reopen | `gh issue reopen` | Move out of Completed or Canceled |
+| Link a fix | `Fixes {owner}/{repo}#{n}` in the PR | Linear's GitHub integration links the issue key (`ENG-123`) in the branch or PR title; close the issue yourself after the merge |
+
+Linear-specific things to know:
+
+- **Only a real mention triggers a command.** LeftSize subscribes to mentions of its app user. `@LeftSize` as plain text, in a code span or inside a quote does nothing, and there is no error. A comment you create through the MCP server or API is plain text unless it contains a proper mention, which agents often can't produce. After posting a command, read the comments again after a few seconds; if there is no LeftSize reply, tell the user and ask them to post the command from the Linear UI (type `@` and pick LeftSize from the list). Don't keep re-posting: every repost is another comment.
+- **Everything else matches Jira and GitHub**: first command per comment only, rest of the line only, editing doesn't re-run, replies are asynchronous and threaded under your comment, and commands only work on issues LeftSize created.
+- **Anyone who can comment can run commands**: LeftSize doesn't check Linear permissions. Still confirm with the user before `snooze`, `ignore` or `wrong`.
+- **Status changes aren't live.** LeftSize learns about a close, cancel or reopen done in Linear at the next scan that reports the resources (a daily check also picks up closes). `snooze`, `ignore` and `wrong` are recorded at once, so prefer the command over moving the state yourself when you dismiss something.
+- **Workflows differ per team.** LeftSize reads the state *type*, not the name: pick a Completed state for fixed and a Canceled state for not planned. If a team has neither, LeftSize can't close the issue.
+- **Scans rewrite the title and description.** Put notes in comments. Assignee, priority, project and labels are yours.
+- **Moving an issue to another team** is fine: LeftSize follows it. Moving open issues between GitHub and Linear isn't available yet, so existing issues stay where they are when the destination changes.
+- **Which repository?** The issues don't name it; ask the user when you need it, for example to run a scan (see [Running a scan](#running-a-scan)).
+
 ## Documentation
 
 Read the docs rather than guessing; every page is available as Markdown:
@@ -199,6 +226,7 @@ curl https://support.leftsize.com/llms.txt          # index of every docs page
 curl https://support.leftsize.com/commands.md       # full command reference
 curl https://support.leftsize.com/how-it-works.md   # scan cycle and issue lifecycle
 curl https://support.leftsize.com/jira.md           # LeftSize in Jira: labels, commands, closing
+curl https://support.leftsize.com/linear.md         # LeftSize in Linear (private beta)
 curl https://leftsize.com/llms.txt                  # product overview and every rule
 ```
 
@@ -209,4 +237,5 @@ Each rule has a page with what it checks and how to fix it: <https://leftsize.co
 - Coding agents guide: <https://support.leftsize.com/agents.md>
 - Commands: <https://support.leftsize.com/commands.md>
 - Jira: <https://support.leftsize.com/jira.md>
+- Linear: <https://support.leftsize.com/linear.md>
 - Troubleshooting: <https://support.leftsize.com/troubleshooting.md>
