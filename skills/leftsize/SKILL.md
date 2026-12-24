@@ -31,7 +31,9 @@ Work out where this repository's findings are before anything else, and tell the
 
 ## Step 1: Find the findings
 
-Every LeftSize issue has the `leftsize` label and is opened by `leftsize[bot]`.
+**On Jira or Linear, skip Steps 1-4 as written and use [Findings in Jira](#findings-in-jira) or [Findings in Linear](#findings-in-linear) for listing, reading and commands** (the steps below show GitHub). On Linear the `leftsize` label is optional and issues are created by the LeftSize app user, so searching GitHub or filtering on the label would miss them.
+
+On GitHub, every LeftSize issue has the `leftsize` label and is opened by `leftsize[bot]`.
 
 ```bash
 gh issue list --repo {owner}/{repo} --label leftsize --state open --limit 50
